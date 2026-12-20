@@ -1,2 +1,90 @@
 #!/usr/bin/env node
-console.log('Create WiringKit - coming soon');
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { dirname } from 'node:path';
+
+const TEMPLATES = ['web', 'mobile'] as const;
+type TemplateName = (typeof TEMPLATES)[number];
+
+function isTemplateName(value: string): value is TemplateName {
+  return (TEMPLATES as readonly string[]).includes(value);
+}
+
+function readFlag(args: readonly string[], flag: string): string | undefined {
+  const index = args.indexOf(flag);
+  return index === -1 ? undefined : args[index + 1];
+}
+
+function run(command: string, args: readonly string[], cwd: string): void {
+  console.log(`> ${command} ${args.join(' ')}`);
+  const result = spawnSync(command, [...args], { cwd, stdio: 'inherit' });
+  if (result.status !== 0) {
+    console.error(`WiringKit: command failed: ${command} ${args.join(' ')}`);
+    process.exit(result.status ?? 1);
+  }
+}
+
+const args = process.argv.slice(2);
+const appName = args[0];
+const templateRaw = readFlag(args, '--template') ?? 'web';
+const modules = readFlag(args, '--modules');
+const dryRun = args.includes('--dry-run');
+
+if (appName === undefined || appName.startsWith('--')) {
+  console.log('Create WiringKit');
+  console.log('');
+  console.log('Usage:');
+  console.log(
+    '  create-wiringkit <app-name> [--template web|mobile] [--modules copy,errors,flags,umbrella] [--dry-run]',
+  );
+  process.exit(appName === undefined ? 0 : 1);
+}
+
+if (!isTemplateName(templateRaw)) {
+  console.error(`WiringKit: unknown template "${templateRaw}". Use web or mobile.`);
+  process.exit(1);
+}
+
+const template: TemplateName = templateRaw;
+const targetDir = join(process.cwd(), appName);
+
+if (existsSync(targetDir)) {
+  console.error(`WiringKit: ${appName} already exists. Nothing was changed.`);
+  process.exit(1);
+}
+
+const createCommand: { command: string; args: string[] } =
+  template === 'web'
+    ? {
+        command: 'npm',
+        args: ['create', 'vite@latest', appName, '--', '--template', 'react-ts'],
+      }
+    : {
+        command: 'npx',
+        args: ['create-expo-app@latest', appName, '--template', 'blank-typescript'],
+      };
+
+const initArgs = ['init', ...(modules === undefined ? [] : ['--modules', modules])];
+const cliEntry = join(dirname(fileURLToPath(import.meta.url)), 'index.js');
+
+console.log(`Creating ${appName} (${template}) with WiringKit...`);
+console.log('');
+
+if (dryRun) {
+  console.log('Dry run. This is the plan, nothing will be executed:');
+  console.log(`  1. ${createCommand.command} ${createCommand.args.join(' ')}`);
+  console.log(`  2. cd ${appName}`);
+  console.log('  3. npm install @wiringkit/core @wiringkit/react');
+  console.log(`  4. wiringkit ${initArgs.join(' ')}`);
+  process.exit(0);
+}
+
+run(createCommand.command, createCommand.args, process.cwd());
+run('npm', ['install', '@wiringkit/core', '@wiringkit/react'], targetDir);
+run(process.execPath, [cliEntry, ...initArgs], targetDir);
+
+console.log('');
+console.log(`${appName} is ready with WiringKit.`);
+console.log(`Next: cd ${appName}`);

@@ -4,6 +4,13 @@ export function createFeatureFlags<const T extends FlagDefaults>(
   defaults: T,
 ): FeatureFlags<T> {
   const overrides = new Map<keyof T, boolean>();
+  const listeners = new Set<() => void>();
+
+  function notify(): void {
+    for (const listener of listeners) {
+      listener();
+    }
+  }
 
   return {
     isEnabled(flag: keyof T): boolean {
@@ -13,13 +20,31 @@ export function createFeatureFlags<const T extends FlagDefaults>(
     setOverride(flag: keyof T, value: boolean | undefined): void {
       if (value === undefined) {
         overrides.delete(flag);
-        return;
+      } else {
+        overrides.set(flag, value);
       }
-      overrides.set(flag, value);
+      notify();
     },
 
     clearOverrides(): void {
       overrides.clear();
+      notify();
+    },
+
+    applyOverrides(external: Readonly<Record<string, boolean>>): void {
+      for (const [key, value] of Object.entries(external)) {
+        if (key in defaults) {
+          overrides.set(key as keyof T, value);
+        }
+      }
+      notify();
+    },
+
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
 
     snapshot(): Readonly<Record<keyof T, boolean>> {

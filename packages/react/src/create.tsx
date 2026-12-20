@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import type {
   CopyTree,
@@ -49,7 +49,11 @@ export function createWiring<
         'WiringKit: Feature Flags is not configured. Pass "flags" to createWiring().',
       );
     }
-    return flags.isEnabled(flag);
+    return useSyncExternalStore(
+      flags.subscribe,
+      () => flags.isEnabled(flag),
+      () => flags.isEnabled(flag),
+    );
   }
 
   function useErrorTranslator(): ErrorTranslator {
