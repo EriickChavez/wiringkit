@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { dirname } from 'node:path';
@@ -24,6 +24,53 @@ function run(command: string, args: readonly string[], cwd: string): void {
     console.error(`WiringKit: command failed: ${command} ${args.join(' ')}`);
     process.exit(result.status ?? 1);
   }
+}
+
+
+function wireWebApp(targetDir: string): void {
+  const publicDir = join(targetDir, 'public');
+  mkdirSync(publicDir, { recursive: true });
+  writeFileSync(
+    join(publicDir, 'config.json'),
+    JSON.stringify(
+      {
+        version: 1,
+        flags: { newCheckout: false },
+        copy: {
+          'errors.generic': 'Algo salió mal. Inténtalo de nuevo.',
+          'errors.network': 'Sin conexión. Revisa tu internet.',
+          'errors.session': 'Tu sesión expiró. Inicia sesión otra vez.',
+        },
+        errors: {},
+      },
+      null,
+      2,
+    ) + '\n',
+  );
+
+  const mainPath = join(targetDir, 'src', 'main.tsx');
+  if (!existsSync(mainPath)) {
+    console.log('WiringKit: src/main.tsx not found. Wrap your app with <WiringProvider> yourself.');
+    return;
+  }
+
+  let main = readFileSync(mainPath, 'utf8');
+
+  if (!main.includes("from './wiring'")) {
+    main = main.replace(
+      "import App from './App.tsx'",
+      "import App from './App.tsx'\n"
+        + "import { WiringProvider, loadWiringConfig } from './wiring'\n\n"
+        + "void loadWiringConfig('/config.json')",
+    );
+    main = main.replace(
+      '<App />',
+      '<WiringProvider>\n      <App />\n    </WiringProvider>',
+    );
+    writeFileSync(mainPath, main);
+  }
+
+  console.log('Wired: WiringProvider in src/main.tsx, config at public/config.json');
 }
 
 const args = process.argv.slice(2);
@@ -81,14 +128,18 @@ if (dryRun) {
   console.log('Dry run. This is the plan, nothing will be executed:');
   console.log(`  1. ${createCommand.command} ${createCommand.args.join(' ')}`);
   console.log(`  2. cd ${appName}`);
-  console.log('  3. npm install @wiringkit/core @wiringkit/react');
-  console.log(`  4. wiringkit ${initArgs.join(' ')}`);
+  console.log(`  3. wiringkit ${initArgs.join(' ')}`);
+  if (template === 'web') {
+    console.log('  4. wire WiringProvider + public/config.json');
+  }
   process.exit(0);
 }
 
 run(createCommand.command, createCommand.args, process.cwd());
-run('npm', ['install', '@wiringkit/core', '@wiringkit/react'], targetDir);
 run(process.execPath, [cliEntry, ...initArgs], targetDir);
+if (template === 'web') {
+  wireWebApp(targetDir);
+}
 
 console.log('');
 console.log(`${appName} is ready with WiringKit.`);
