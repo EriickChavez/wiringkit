@@ -28,7 +28,9 @@ function setByPath(tree: Record<string, unknown>, path: string, text: string): v
     current = current[part] as Record<string, unknown>;
   }
 
-  current[parts[parts.length - 1]] = text;
+  const lastPart = parts[parts.length - 1];
+  if (lastPart === undefined) return;
+  current[lastPart] = text;
 }
 
 export function createCopy<const T extends CopyTree>(defaults: T): CopyStore<T> {
