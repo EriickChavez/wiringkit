@@ -2,8 +2,8 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
+import { createRequire } from 'node:module';
 
 const TEMPLATES = ['web', 'mobile'] as const;
 type TemplateName = (typeof TEMPLATES)[number];
@@ -67,7 +67,12 @@ const createCommand: { command: string; args: string[] } =
       };
 
 const initArgs = ['init', ...(modules === undefined ? [] : ['--modules', modules])];
-const cliEntry = join(dirname(fileURLToPath(import.meta.url)), 'index.js');
+const require = createRequire(import.meta.url);
+const cliEntry = join(
+  dirname(require.resolve('wiringkit/package.json')),
+  'dist',
+  'index.js',
+);
 
 console.log(`Creating ${appName} (${template}) with WiringKit...`);
 console.log('');
