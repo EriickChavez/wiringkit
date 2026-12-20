@@ -1,6 +1,6 @@
 {
   "name": "@wiringkit/react",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -18,7 +18,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@wiringkit/core": "0.0.1"
+    "@wiringkit/core": "^0.0.1"
   },
   "peerDependencies": {
     "react": ">=18"
@@ -31,7 +31,7 @@
     "hooks"
   ],
   "license": "MIT",
-  "author": "Eriick Ch\u00e1vez",
+  "author": "Eriick Chávez",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/EriickChavez/wiringkit.git"

@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname } from 'node:path';
 import { createRequire } from 'node:module';
 
-const TEMPLATES = ['web', 'mobile'] as const;
+const TEMPLATES = ['web', 'expo', 'rn-cli', 'mobile'] as const;
 type TemplateName = (typeof TEMPLATES)[number];
 
 function isTemplateName(value: string): value is TemplateName {
@@ -73,6 +73,92 @@ function wireWebApp(targetDir: string): void {
   console.log('Wired: WiringProvider in src/main.tsx, config at public/config.json');
 }
 
+
+function toPascalCase(name: string): string {
+  return name
+    .split(/[^a-zA-Z0-9]+/)
+    .filter((part) => part.length > 0)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join('');
+}
+
+
+function wireMobileApp(targetDir: string, template: 'expo' | 'rn-cli'): void {
+  writeFileSync(
+    join(targetDir, 'config.json'),
+    JSON.stringify(
+      {
+        version: 1,
+        flags: { newCheckout: false },
+        copy: {
+          'errors.generic': 'Algo salió mal. Inténtalo de nuevo.',
+          'errors.network': 'Sin conexión. Revisa tu internet.',
+          'errors.session': 'Tu sesión expiró. Inicia sesión otra vez.',
+        },
+        errors: {},
+      },
+      null,
+      2,
+    ) + '\n',
+  );
+
+  writeFileSync(
+    join(targetDir, 'src', 'wiring', 'root.tsx'),
+    [
+      "import type { ReactElement } from 'react';",
+      "import { parseWiringConfig } from '@wiringkit/core';",
+      "import App from '../../App';",
+      "import { WiringProvider, applyWiringConfig } from './index';",
+      "import configJson from '../../config.json';",
+      '',
+      'const config = parseWiringConfig(configJson);',
+      'if (config !== undefined) {',
+      '  applyWiringConfig(config);',
+      '}',
+      '',
+      'export default function WiringRoot(): ReactElement {',
+      '  return (',
+      '    <WiringProvider>',
+      '      <App />',
+      '    </WiringProvider>',
+      '  );',
+      '}',
+      '',
+    ].join('\n'),
+  );
+
+  if (template === 'rn-cli') {
+    const entryPath = join(targetDir, 'index.js');
+    if (existsSync(entryPath)) {
+      const entry = readFileSync(entryPath, 'utf8').replace(
+        "import App from './App';",
+        "import App from './src/wiring/root';",
+      );
+      writeFileSync(entryPath, entry);
+    }
+  } else {
+    writeFileSync(
+      join(targetDir, 'index.ts'),
+      [
+        "import { registerRootComponent } from 'expo';",
+        "import WiringRoot from './src/wiring/root';",
+        '',
+        'registerRootComponent(WiringRoot);',
+        '',
+      ].join('\n'),
+    );
+
+    const packagePath = join(targetDir, 'package.json');
+    const packageJson = JSON.parse(readFileSync(packagePath, 'utf8')) as {
+      main?: string;
+    };
+    packageJson.main = 'index.ts';
+    writeFileSync(packagePath, JSON.stringify(packageJson, null, 2) + '\n');
+  }
+
+  console.log('Wired: WiringProvider root, config at config.json');
+}
+
 const args = process.argv.slice(2);
 const appName = args[0];
 const templateRaw = readFlag(args, '--template') ?? 'web';
@@ -84,17 +170,18 @@ if (appName === undefined || appName.startsWith('--')) {
   console.log('');
   console.log('Usage:');
   console.log(
-    '  create-wiringkit <app-name> [--template web|mobile] [--modules copy,errors,flags,umbrella] [--dry-run]',
+    '  create-wiringkit <app-name> [--template web|expo|rn-cli] [--modules copy,errors,flags,umbrella] [--dry-run]',
   );
   process.exit(appName === undefined ? 0 : 1);
 }
 
 if (!isTemplateName(templateRaw)) {
-  console.error(`WiringKit: unknown template "${templateRaw}". Use web or mobile.`);
+  console.error(`WiringKit: unknown template "${templateRaw}". Use web, expo or rn-cli.`);
   process.exit(1);
 }
 
-const template: TemplateName = templateRaw;
+const template: Exclude<TemplateName, 'mobile'> =
+  templateRaw === 'mobile' ? 'expo' : templateRaw;
 const targetDir = join(process.cwd(), appName);
 
 if (existsSync(targetDir)) {
@@ -108,10 +195,24 @@ const createCommand: { command: string; args: string[] } =
         command: 'npm',
         args: ['create', 'vite@latest', appName, '--', '--template', 'react-ts'],
       }
-    : {
-        command: 'npx',
-        args: ['create-expo-app@latest', appName, '--template', 'blank-typescript'],
-      };
+    : template === 'expo'
+      ? {
+          command: 'npx',
+          args: ['create-expo-app@latest', appName, '--template', 'blank-typescript'],
+        }
+      : {
+          command: 'npx',
+          args: [
+            '@react-native-community/cli@latest',
+            'init',
+            toPascalCase(appName),
+            '--directory',
+            appName,
+            '--pm',
+            'npm',
+            '--skip-git-init',
+          ],
+        };
 
 const initArgs = ['init', ...(modules === undefined ? [] : ['--modules', modules])];
 const require = createRequire(import.meta.url);
@@ -129,9 +230,11 @@ if (dryRun) {
   console.log(`  1. ${createCommand.command} ${createCommand.args.join(' ')}`);
   console.log(`  2. cd ${appName}`);
   console.log(`  3. wiringkit ${initArgs.join(' ')}`);
-  if (template === 'web') {
-    console.log('  4. wire WiringProvider + public/config.json');
-  }
+  console.log(
+    template === 'web'
+      ? '  4. wire WiringProvider + public/config.json'
+      : '  4. wire WiringProvider root + config.json',
+  );
   process.exit(0);
 }
 
@@ -139,6 +242,8 @@ run(createCommand.command, createCommand.args, process.cwd());
 run(process.execPath, [cliEntry, ...initArgs], targetDir);
 if (template === 'web') {
   wireWebApp(targetDir);
+} else {
+  wireMobileApp(targetDir, template);
 }
 
 console.log('');

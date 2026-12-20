@@ -1,6 +1,6 @@
 {
   "name": "create-wiringkit",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "type": "module",
   "bin": {
     "create-wiringkit": "dist/index.js"
@@ -13,7 +13,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "wiringkit": "0.0.1"
+    "wiringkit": "^0.0.1"
   },
   "description": "Create a new React or React Native app with WiringKit wired in.",
   "keywords": [

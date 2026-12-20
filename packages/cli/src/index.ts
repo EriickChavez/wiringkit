@@ -51,7 +51,7 @@ export const copy = createCopy({
   errors: {
     file: 'errors.ts',
     content: `import { createErrorTranslator } from '@wiringkit/core';
-import { copy } from './copy.js';
+import { copy } from './copy';
 
 export const translator = createErrorTranslator({
   fallback: copy.get().errors.generic,
@@ -97,22 +97,22 @@ function buildIndex(modules: readonly ModuleName[]): string {
   const applyLines: string[] = [];
 
   if (modules.includes('copy')) {
-    imports.push(`import { copy } from './copy.js';`);
+    imports.push(`import { copy } from './copy';`);
     entries.push('copy');
     applyLines.push('  copy.applyOverrides(config.copy);');
   }
   if (modules.includes('errors')) {
-    imports.push(`import { translator } from './errors.js';`);
+    imports.push(`import { translator } from './errors';`);
     entries.push('translator');
     applyLines.push('  translator.applyOverrides(config.errors);');
   }
   if (modules.includes('flags')) {
-    imports.push(`import { flags } from './flags.js';`);
+    imports.push(`import { flags } from './flags';`);
     entries.push('flags');
     applyLines.push('  flags.applyOverrides(config.flags);');
   }
   if (modules.includes('umbrella')) {
-    imports.push(`import { umbrella } from './umbrella.js';`);
+    imports.push(`import { umbrella } from './umbrella';`);
     entries.push('umbrella');
   }
 
@@ -120,13 +120,17 @@ function buildIndex(modules: readonly ModuleName[]): string {
     applyLines.length === 0
       ? ''
       : `
+export function applyWiringConfig(config: WiringConfig): void {
+${applyLines.join('\n')}
+}
+
 export async function loadWiringConfig(url: string): Promise<boolean> {
   const config = await fetchWiringConfig(url);
   if (config === undefined) {
     return false;
   }
 
-${applyLines.join('\n')}
+  applyWiringConfig(config);
   return true;
 }
 `;
@@ -135,6 +139,7 @@ ${applyLines.join('\n')}
     applyLines.length === 0
       ? ''
       : `import { fetchWiringConfig } from '@wiringkit/core';
+import type { WiringConfig } from '@wiringkit/core';
 `;
 
   return `import { createWiring } from '@wiringkit/react';
