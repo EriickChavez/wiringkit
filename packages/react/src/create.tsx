@@ -1,0 +1,88 @@
+import { createContext, useContext } from 'react';
+import type { ReactNode } from 'react';
+import type {
+  CopyTree,
+  ErrorTranslator,
+  FlagDefaults,
+  Umbrella,
+} from '@wiringkit/core';
+import type { WiringConfig, WiringContextValue } from './types.js';
+
+export function createWiring<
+  C extends CopyTree = CopyTree,
+  F extends FlagDefaults = FlagDefaults,
+>(config: WiringConfig<C, F>) {
+  const WiringContext = createContext<WiringContextValue<C, F> | undefined>(
+    undefined,
+  );
+
+  function WiringProvider({ children }: { readonly children: ReactNode }) {
+    return (
+      <WiringContext.Provider value={config}>{children}</WiringContext.Provider>
+    );
+  }
+
+  function useWiring(): WiringContextValue<C, F> {
+    const value = useContext(WiringContext);
+    if (value === undefined) {
+      throw new Error(
+        'WiringKit: useWiring must be used inside <WiringProvider>.',
+      );
+    }
+    return value;
+  }
+
+  function useCopy(): C {
+    const { copy } = useWiring();
+    if (copy === undefined) {
+      throw new Error(
+        'WiringKit: Copy is not configured. Pass "copy" to createWiring().',
+      );
+    }
+    return copy;
+  }
+
+  function useFeatureFlag(flag: keyof F): boolean {
+    const { flags } = useWiring();
+    if (flags === undefined) {
+      throw new Error(
+        'WiringKit: Feature Flags is not configured. Pass "flags" to createWiring().',
+      );
+    }
+    return flags.isEnabled(flag);
+  }
+
+  function useErrorTranslator(): ErrorTranslator {
+    const { translator } = useWiring();
+    if (translator === undefined) {
+      throw new Error(
+        'WiringKit: Error Translator is not configured. Pass "translator" to createWiring().',
+      );
+    }
+    return translator;
+  }
+
+  function useUmbrella(): Umbrella {
+    const { umbrella } = useUmbrellaContext();
+    return umbrella;
+  }
+
+  function useUmbrellaContext(): { readonly umbrella: Umbrella } {
+    const { umbrella } = useWiring();
+    if (umbrella === undefined) {
+      throw new Error(
+        'WiringKit: Umbrella is not configured. Pass "umbrella" to createWiring().',
+      );
+    }
+    return { umbrella };
+  }
+
+  return {
+    WiringProvider,
+    useWiring,
+    useCopy,
+    useFeatureFlag,
+    useErrorTranslator,
+    useUmbrella,
+  } as const;
+}
