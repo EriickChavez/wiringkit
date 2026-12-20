@@ -10,11 +10,34 @@
       "default": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
-  "dependencies": { "@wiringkit/core": "0.0.1" },
-  "peerDependencies": { "react": ">=18" }
+  "dependencies": {
+    "@wiringkit/core": "0.0.1"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "description": "React provider and hooks for WiringKit.",
+  "keywords": [
+    "react",
+    "react-native",
+    "feature-flags",
+    "hooks"
+  ],
+  "license": "MIT",
+  "author": "Eriick Ch\u00e1vez",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EriickChavez/wiringkit.git"
+  },
+  "homepage": "https://github.com/EriickChavez/wiringkit#readme",
+  "bugs": {
+    "url": "https://github.com/EriickChavez/wiringkit/issues"
+  }
 }

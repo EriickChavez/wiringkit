@@ -11,5 +11,22 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "description": "WiringKit CLI: init and add modules to your project.",
+  "keywords": [
+    "cli",
+    "react",
+    "react-native",
+    "scaffold"
+  ],
+  "license": "MIT",
+  "author": "Eriick Ch\u00e1vez",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EriickChavez/wiringkit.git"
+  },
+  "homepage": "https://github.com/EriickChavez/wiringkit#readme",
+  "bugs": {
+    "url": "https://github.com/EriickChavez/wiringkit/issues"
   }
 }

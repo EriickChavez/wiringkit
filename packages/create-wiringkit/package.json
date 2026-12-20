@@ -5,12 +5,31 @@
   "bin": {
     "create-wiringkit": "./dist/index.js"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "wiringkit": "0.0.1"
+  },
+  "description": "Create a new React or React Native app with WiringKit wired in.",
+  "keywords": [
+    "create",
+    "react",
+    "react-native",
+    "scaffold"
+  ],
+  "license": "MIT",
+  "author": "Eriick Ch\u00e1vez",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EriickChavez/wiringkit.git"
+  },
+  "homepage": "https://github.com/EriickChavez/wiringkit#readme",
+  "bugs": {
+    "url": "https://github.com/EriickChavez/wiringkit/issues"
   }
 }

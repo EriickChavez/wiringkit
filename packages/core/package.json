@@ -10,9 +10,29 @@
       "default": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "description": "Logic-only modules for React Native and React Web: Feature Flags, Copy, Error Translator and Umbrella.",
+  "keywords": [
+    "react",
+    "react-native",
+    "feature-flags",
+    "remote-config",
+    "circuit-breaker"
+  ],
+  "license": "MIT",
+  "author": "Eriick Ch\u00e1vez",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/EriickChavez/wiringkit.git"
+  },
+  "homepage": "https://github.com/EriickChavez/wiringkit#readme",
+  "bugs": {
+    "url": "https://github.com/EriickChavez/wiringkit/issues"
   }
 }
