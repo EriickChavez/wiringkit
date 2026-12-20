@@ -36,9 +36,9 @@ function parseModules(args: readonly string[]): ModuleName[] {
 const TEMPLATES: Record<ModuleName, { file: string; content: string }> = {
   copy: {
     file: 'copy.ts',
-    content: `import { defineCopy } from '@wiringkit/core';
+    content: `import { createCopy } from '@wiringkit/core';
 
-export const copy = defineCopy({
+export const copy = createCopy({
   errors: {
     generic: 'Algo salió mal. Inténtalo de nuevo.',
     network: 'Sin conexión. Revisa tu internet.',
@@ -53,17 +53,17 @@ export const copy = defineCopy({
 import { copy } from './copy.js';
 
 export const translator = createErrorTranslator({
-  fallback: copy.errors.generic,
+  fallback: copy.get().errors.generic,
   rules: [
     {
       id: 'network',
       match: ['network request failed', 'fetch failed'],
-      message: copy.errors.network,
+      message: copy.get().errors.network,
     },
     {
       id: 'session',
       match: ['401', 'unauthorized'],
-      message: copy.errors.session,
+      message: copy.get().errors.session,
     },
   ],
 });
@@ -93,26 +93,51 @@ export const umbrella = createUmbrella({
 function buildIndex(modules: readonly ModuleName[]): string {
   const imports: string[] = [];
   const entries: string[] = [];
+  const applyLines: string[] = [];
 
   if (modules.includes('copy')) {
     imports.push(`import { copy } from './copy.js';`);
     entries.push('copy');
+    applyLines.push('  copy.applyOverrides(config.copy);');
   }
   if (modules.includes('errors')) {
     imports.push(`import { translator } from './errors.js';`);
     entries.push('translator');
+    applyLines.push('  translator.applyOverrides(config.errors);');
   }
   if (modules.includes('flags')) {
     imports.push(`import { flags } from './flags.js';`);
     entries.push('flags');
+    applyLines.push('  flags.applyOverrides(config.flags);');
   }
   if (modules.includes('umbrella')) {
     imports.push(`import { umbrella } from './umbrella.js';`);
     entries.push('umbrella');
   }
 
+  const loadConfig =
+    applyLines.length === 0
+      ? ''
+      : `
+export async function loadWiringConfig(url: string): Promise<boolean> {
+  const config = await fetchWiringConfig(url);
+  if (config === undefined) {
+    return false;
+  }
+
+${applyLines.join('\n')}
+  return true;
+}
+`;
+
+  const fetchImport =
+    applyLines.length === 0
+      ? ''
+      : `import { fetchWiringConfig } from '@wiringkit/core';
+`;
+
   return `import { createWiring } from '@wiringkit/react';
-${imports.join('\n')}
+${fetchImport}${imports.join('\n')}
 
 const wiring = createWiring({ ${entries.join(', ')} });
 
@@ -124,7 +149,7 @@ export const {
   useErrorTranslator,
   useUmbrella,
 } = wiring;
-`;
+${loadConfig}`;
 }
 
 function init(args: readonly string[]): void {
@@ -159,15 +184,93 @@ function init(args: readonly string[]): void {
   console.log('Created: src/wiring/');
   console.log('');
   console.log('Next step: wrap your app with <WiringProvider> from src/wiring.');
+  console.log('Then call loadWiringConfig(\'/config.json\') from src/wiring.');
+}
+
+
+function parseAddModules(args: readonly string[]): ModuleName[] {
+  if (args.includes('--modules')) {
+    return parseModules(args);
+  }
+
+  const raw = args.find((arg) => !arg.startsWith('--'));
+  if (raw === undefined) {
+    console.error('WiringKit: tell me what to add, e.g. wiringkit add flags');
+    console.error(`Available modules: ${ALL_MODULES.join(', ')}`);
+    process.exit(1);
+  }
+
+  const requested = raw.split(',').map((name) => name.trim());
+  const invalid = requested.filter((name) => !isModuleName(name));
+
+  if (invalid.length > 0) {
+    console.error(`WiringKit: unknown module(s): ${invalid.join(', ')}`);
+    console.error(`Available modules: ${ALL_MODULES.join(', ')}`);
+    process.exit(1);
+  }
+
+  return requested.filter(isModuleName);
+}
+
+function add(args: readonly string[]): void {
+  const requested = parseAddModules(args);
+  const targetDir = join(process.cwd(), 'src', 'wiring');
+
+  if (!existsSync(targetDir)) {
+    console.error('WiringKit: src/wiring does not exist. Run wiringkit init first.');
+    process.exit(1);
+  }
+
+  const existing = ALL_MODULES.filter((moduleName) =>
+    existsSync(join(targetDir, TEMPLATES[moduleName].file)),
+  );
+
+  const finalModules = ALL_MODULES.filter(
+    (moduleName) => existing.includes(moduleName) || requested.includes(moduleName),
+  );
+
+  if (finalModules.includes('errors') && !finalModules.includes('copy')) {
+    console.error(
+      'WiringKit: "errors" needs "copy" because its messages live in Copy.',
+    );
+    console.error('Try: wiringkit add copy,errors');
+    process.exit(1);
+  }
+
+  const added: ModuleName[] = [];
+
+  for (const moduleName of requested) {
+    if (existing.includes(moduleName)) {
+      console.log(`Already installed: ${moduleName}`);
+      continue;
+    }
+
+    const template = TEMPLATES[moduleName];
+    writeFileSync(join(targetDir, template.file), template.content);
+    added.push(moduleName);
+  }
+
+  writeFileSync(join(targetDir, 'index.ts'), buildIndex(finalModules));
+
+  if (added.length === 0) {
+    console.log('Nothing new to add.');
+  } else {
+    console.log(`Added: ${added.join(', ')}`);
+  }
+  console.log(`Modules now: ${finalModules.join(', ')}`);
+  console.log('Updated: src/wiring/index.ts');
 }
 
 const [command, ...rest] = process.argv.slice(2);
 
 if (command === 'init') {
   init(rest);
+} else if (command === 'add') {
+  add(rest);
 } else {
   console.log('WiringKit CLI');
   console.log('');
   console.log('Usage:');
   console.log('  wiringkit init [--modules copy,errors,flags,umbrella]');
+  console.log('  wiringkit add <module[,module]>');
 }

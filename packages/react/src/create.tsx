@@ -1,6 +1,7 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import type {
+  CopyStore,
   CopyTree,
   ErrorTranslator,
   FlagDefaults,
@@ -39,7 +40,21 @@ export function createWiring<
         'WiringKit: Copy is not configured. Pass "copy" to createWiring().',
       );
     }
-    return copy;
+
+    const isStore =
+      typeof copy === 'object' &&
+      copy !== null &&
+      'applyOverrides' in copy &&
+      'subscribe' in copy &&
+      'get' in copy;
+
+    const store = isStore ? (copy as CopyStore<C>) : undefined;
+
+    return useSyncExternalStore(
+      store ? store.subscribe : () => () => undefined,
+      () => (store ? store.get() : (copy as C)),
+      () => (store ? store.get() : (copy as C)),
+    );
   }
 
   function useFeatureFlag(flag: keyof F): boolean {

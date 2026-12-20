@@ -33,7 +33,15 @@ function extractSignals(error: unknown): readonly string[] {
 export function createErrorTranslator(
   config: ErrorTranslatorConfig,
 ): ErrorTranslator {
+  const overrides = new Map<string, string>();
+
   return {
+    applyOverrides(external: Readonly<Record<string, string>>): void {
+      for (const [key, message] of Object.entries(external)) {
+        overrides.set(key, message);
+      }
+    },
+
     translate(error: unknown): TranslatedError {
       const signals = extractSignals(error).map((signal) =>
         signal.toLowerCase(),
@@ -45,7 +53,17 @@ export function createErrorTranslator(
         );
 
         if (matched) {
-          return { id: rule.id, message: rule.message, isFallback: false };
+          return {
+            id: rule.id,
+            message: overrides.get(rule.id) ?? rule.message,
+            isFallback: false,
+          };
+        }
+      }
+
+      for (const [code, message] of overrides.entries()) {
+        if (signals.some((signal) => signal.includes(code.toLowerCase()))) {
+          return { id: code, message, isFallback: false };
         }
       }
 

@@ -17,4 +17,7 @@ export type TranslatedError = {
 
 export type ErrorTranslator = {
   readonly translate: (error: unknown) => TranslatedError;
+  readonly applyOverrides: (
+    overrides: Readonly<Record<string, string>>,
+  ) => void;
 };

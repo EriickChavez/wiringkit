@@ -1,6 +1,6 @@
-import { defineCopy } from '@wiringkit/core';
+import { createCopy } from '@wiringkit/core';
 
-export const copy = defineCopy({
+export const copy = createCopy({
   errors: {
     generic: 'Algo salió mal. Inténtalo de nuevo.',
     network: 'Sin conexión. Revisa tu internet.',

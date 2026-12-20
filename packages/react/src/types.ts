@@ -1,4 +1,5 @@
 import type {
+  CopyStore,
   CopyTree,
   ErrorTranslator,
   FeatureFlags,
@@ -10,7 +11,7 @@ export type WiringConfig<
   C extends CopyTree = CopyTree,
   F extends FlagDefaults = FlagDefaults,
 > = {
-  readonly copy?: C;
+  readonly copy?: C | CopyStore<C>;
   readonly flags?: FeatureFlags<F>;
   readonly translator?: ErrorTranslator;
   readonly umbrella?: Umbrella;

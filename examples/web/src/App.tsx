@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchWiringConfig } from '@wiringkit/core';
 import { flags } from './wiring/flags.js';
+import { copy as copyStore } from './wiring/copy.js';
 import {
   useCopy,
   useErrorTranslator,
@@ -20,6 +21,8 @@ export function App() {
     void fetchWiringConfig("/config.json").then((config) => {
       if (!cancelled && config !== undefined) {
         flags.applyOverrides(config.flags);
+        copyStore.applyOverrides(config.copy);
+        translator.applyOverrides(config.errors);
       }
     });
     return () => {
