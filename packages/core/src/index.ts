@@ -1,0 +1,23 @@
+export const WIRINGKIT_CORE_VERSION = '0.0.1' as const;
+
+export { defineCopy, formatCopy } from './copy/index.js';
+export type { CopyTree, CopyParams, CopyValues } from './copy/index.js';
+
+export { createErrorTranslator } from './errors/index.js';
+export type {
+  ErrorRule,
+  ErrorTranslator,
+  ErrorTranslatorConfig,
+  TranslatedError,
+} from './errors/index.js';
+
+export { createFeatureFlags } from './flags/index.js';
+export type { FeatureFlags, FlagDefaults } from './flags/index.js';
+
+export { createUmbrella } from './umbrella/index.js';
+export type {
+  CircuitState,
+  Umbrella,
+  UmbrellaConfig,
+  UmbrellaResult,
+} from './umbrella/index.js';

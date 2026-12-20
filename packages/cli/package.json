@@ -1,0 +1,14 @@
+{
+  "name": "wiringkit",
+  "version": "0.0.1",
+  "type": "module",
+  "bin": {
+    "wiringkit": "./dist/index.js",
+    "create-wiringkit": "./dist/create.js"
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}
