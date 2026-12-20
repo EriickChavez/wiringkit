@@ -159,7 +159,10 @@ ${loadConfig}`;
 }
 
 
-const WIRING_PACKAGES = ['@wiringkit/core@^0.0.1', '@wiringkit/react@^0.0.1'];
+const WIRING_PACKAGES = [
+  '@wiringkit/core@>=0.0.1 <0.1.0',
+  '@wiringkit/react@>=0.0.1 <0.1.0',
+];
 
 function installDependencies(): void {
   const cwd = process.cwd();
