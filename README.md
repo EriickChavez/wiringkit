@@ -36,10 +36,17 @@ npx wiringkit add umbrella
 
 ## Create a new project
 
-```bash
-npx create-wiringkit my-app --template web
-npx create-wiringkit my-app --template mobile --modules copy,flags
-```
+    npm create wiringkit@latest my-app -- --template web
+    npm create wiringkit@latest my-app -- --template expo
+    npm create wiringkit@latest my-app -- --template rn-cli
+
+Templates: `web` (Vite + React), `expo` and `rn-cli` (React Native CLI).
+`mobile` still works as an alias for `expo`.
+
+Created projects come wired: the provider is already mounted and a
+starting `config.json` is included (`public/config.json` on web,
+`config.json` at the project root on mobile). Add `--modules copy,flags`
+to pick modules.
 
 ## Use it
 
@@ -81,6 +88,8 @@ startup:
 import { loadWiringConfig } from './wiring';
 
 void loadWiringConfig('/config.json');
+// On mobile, load it from your hosted URL instead:
+// void loadWiringConfig('https://your-host.example/config.json');
 ```
 
 ```json
@@ -130,4 +139,4 @@ format the app reads will not change.
 | `@wiringkit/core` | Logic modules and remote config reader. No React. |
 | `@wiringkit/react` | `createWiring`, provider and hooks |
 | `wiringkit` | CLI: `init` and `add` |
-| `create-wiringkit` | New project creator (web and mobile) |
+| `create-wiringkit` | New project creator (web, Expo and React Native CLI) |
