@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
 const ALL_MODULES = ['copy', 'errors', 'flags', 'umbrella'] as const;
@@ -152,6 +153,44 @@ export const {
 ${loadConfig}`;
 }
 
+
+const WIRING_PACKAGES = ['@wiringkit/core@^0.0.1', '@wiringkit/react@^0.0.1'];
+
+function installDependencies(): void {
+  const cwd = process.cwd();
+
+  if (!existsSync(join(cwd, 'package.json'))) {
+    console.log('');
+    console.log('No package.json found. Install the runtime packages yourself:');
+    console.log(`  npm install ${WIRING_PACKAGES.join(' ')}`);
+    return;
+  }
+
+  let command = 'npm';
+  let args = ['install', ...WIRING_PACKAGES];
+
+  if (existsSync(join(cwd, 'pnpm-lock.yaml'))) {
+    command = 'pnpm';
+    args = ['add', ...WIRING_PACKAGES];
+  } else if (existsSync(join(cwd, 'yarn.lock'))) {
+    command = 'yarn';
+    args = ['add', ...WIRING_PACKAGES];
+  } else if (existsSync(join(cwd, 'bun.lockb')) || existsSync(join(cwd, 'bun.lock'))) {
+    command = 'bun';
+    args = ['add', ...WIRING_PACKAGES];
+  }
+
+  console.log('');
+  console.log(`Installing ${WIRING_PACKAGES.join(' ')} with ${command}...`);
+
+  const result = spawnSync(command, args, { cwd, stdio: 'inherit' });
+
+  if (result.status !== 0) {
+    console.error('WiringKit: dependency install failed. Run it yourself:');
+    console.error(`  ${command} ${args.join(' ')}`);
+  }
+}
+
 function init(args: readonly string[]): void {
   const modules = parseModules(args);
 
@@ -178,6 +217,8 @@ function init(args: readonly string[]): void {
   }
 
   writeFileSync(join(targetDir, 'index.ts'), buildIndex(modules));
+
+  installDependencies();
 
   console.log('WiringKit installed.');
   console.log(`Modules: ${modules.join(', ')}`);
