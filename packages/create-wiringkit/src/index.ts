@@ -193,7 +193,18 @@ const createCommand: { command: string; args: string[] } =
   template === 'web'
     ? {
         command: 'npm',
-        args: ['create', 'vite@latest', appName, '--', '--template', 'react-ts'],
+        args: [
+          'create',
+          'vite@latest',
+          appName,
+          '--',
+          '--template',
+          'react-ts',
+          '--no-interactive',
+          '--no-immediate',
+          '--eslint',
+          '--no-devtools',
+        ],
       }
     : template === 'expo'
       ? {
