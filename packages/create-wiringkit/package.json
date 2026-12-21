@@ -1,6 +1,6 @@
 {
   "name": "create-wiringkit",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "type": "module",
   "bin": {
     "create-wiringkit": "dist/index.js"
@@ -23,7 +23,7 @@
     "scaffold"
   ],
   "license": "MIT",
-  "author": "Eriick Ch\u00e1vez",
+  "author": "Eriick Chávez",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/EriickChavez/wiringkit.git"
