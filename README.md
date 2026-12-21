@@ -115,9 +115,28 @@ void loadWiringConfig('/config.json');
 
 ### WiringPanel
 
-WiringPanel is the visual editor for `config.json`: edit flags, texts
-and error messages, then copy or download the file and publish it
-wherever you host static files. It is a separate web app and is never
+`@wiringkit/panel` is the visual editor for the remote config. It is an
+embeddable React component, so you mount it inside your own admin app,
+behind your own auth:
+
+```bash
+npm install @wiringkit/panel
+```
+
+```tsx
+import { WiringPanel } from '@wiringkit/panel';
+import '@wiringkit/panel/styles.css';
+
+<WiringPanel
+  initialConfig={config}
+  onSave={async (next) => {
+    await saveConfig(next);
+  }}
+/>
+```
+
+The panel never talks to your backend by itself: you load the config,
+pass it in, and persist whatever `onSave` gives you. It is never
 installed in the end-user app.
 
 ### Security note (v1)
@@ -132,6 +151,51 @@ The remote config is **public** in v1. Anyone can read it, so:
 Authenticated, per-user config is planned for a later version. The file
 format the app reads will not change.
 
+## Backend example
+
+A static `config.json` is enough to start, but if you want to edit the
+config from your admin panel without redeploying files, store it in
+your backend. Three endpoints cover the whole flow:
+
+| Endpoint | Auth | What it does |
+| --- | --- | --- |
+| `GET /v1/wiring-config` | Public | Returns the config JSON. Your app loads this on startup with `loadWiringConfig`. |
+| `GET /v1/superadmin/wiring-config` | Admin | Returns the stored config so the panel can edit it. |
+| `PUT /v1/superadmin/wiring-config` | Admin | Saves the config the panel sends in `onSave`. |
+
+The public endpoint returns the config directly, with no wrapper:
+
+```json
+{
+  "version": 1,
+  "flags": { "showCreateTournament": false },
+  "copy": { "home.title": "SuperAdministrador" },
+  "errors": { "slugInUse": "Ese nombre ya esta ocupado" }
+}
+```
+
+Storage can be a single row. One JSON column is enough:
+
+```sql
+CREATE TABLE wiring_configs (
+  id integer PRIMARY KEY,
+  config jsonb NOT NULL DEFAULT '{}',
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+```
+
+Notes from a real integration:
+
+- Return `{}` (or a config with empty sections) when nothing is saved
+  yet. The app keeps its in-code defaults.
+- An empty string in `copy` is a real override: the text renders blank.
+  It does not fall back to the default.
+- Validate the shape on `PUT` (object with optional `flags`, `copy`
+  and `errors` sections) and reject anything else.
+- The public `GET` is read by every app install, so cache it if your
+  traffic needs it. The admin endpoints stay behind your existing
+  admin auth.
+
 ## Packages
 
 | Package | Contents |
@@ -140,3 +204,4 @@ format the app reads will not change.
 | `@wiringkit/react` | `createWiring`, provider and hooks |
 | `wiringkit` | CLI: `init` and `add` |
 | `create-wiringkit` | New project creator (web, Expo and React Native CLI) |
+| `@wiringkit/panel` | Embeddable admin panel to edit the remote config |
