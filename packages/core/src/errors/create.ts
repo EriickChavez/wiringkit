@@ -10,7 +10,15 @@ function extractSignals(error: unknown): readonly string[] {
   }
 
   if (error instanceof Error) {
-    return [error.name, error.message];
+    const record = error as unknown as Record<string, unknown>;
+    const signals = [error.name, error.message];
+    for (const key of ['code', 'status'] as const) {
+      const value = record[key];
+      if (typeof value === 'string' || typeof value === 'number') {
+        signals.push(String(value));
+      }
+    }
+    return signals;
   }
 
   if (typeof error === 'object' && error !== null) {
