@@ -9,7 +9,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && chmod +x dist/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "description": "WiringKit CLI: init and add modules to your project.",
@@ -20,7 +20,7 @@
     "scaffold"
   ],
   "license": "MIT",
-  "author": "Eriick Chávez",
+  "author": "Eriick Ch\u00e1vez",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/EriickChavez/wiringkit.git"

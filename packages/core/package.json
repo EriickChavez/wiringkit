@@ -1,6 +1,6 @@
 {
   "name": "@wiringkit/core",
-  "version": "0.0.1",
+  "version": "0.0.3",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -26,7 +26,7 @@
     "circuit-breaker"
   ],
   "license": "MIT",
-  "author": "Eriick Ch\u00e1vez",
+  "author": "Eriick Chávez",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/EriickChavez/wiringkit.git"
