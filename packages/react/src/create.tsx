@@ -57,6 +57,33 @@ export function createWiring<
     );
   }
 
+
+  function useLocale(): {
+    readonly locale: string;
+    readonly setLocale: (locale: string) => void;
+  } {
+    const { copy } = useWiring();
+    const store =
+      copy !== undefined &&
+      typeof copy === 'object' &&
+      'setLocale' in copy &&
+      'getLocale' in copy &&
+      'subscribe' in copy
+        ? (copy as CopyStore<C>)
+        : undefined;
+    if (store === undefined) {
+      throw new Error(
+        'WiringKit: Copy is not configured. Pass "copy" to createWiring().',
+      );
+    }
+    const locale = useSyncExternalStore(
+      store.subscribe,
+      () => store.getLocale(),
+      () => store.getLocale(),
+    );
+    return { locale, setLocale: store.setLocale };
+  }
+
   function useFeatureFlag(flag: keyof F): boolean {
     const { flags } = useWiring();
     if (flags === undefined) {
@@ -100,6 +127,7 @@ export function createWiring<
     WiringProvider,
     useWiring,
     useCopy,
+    useLocale,
     useFeatureFlag,
     useErrorTranslator,
     useUmbrella,

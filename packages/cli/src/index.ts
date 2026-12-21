@@ -39,13 +39,30 @@ const TEMPLATES: Record<ModuleName, { file: string; content: string }> = {
     file: 'copy.ts',
     content: `import { createCopy } from '@wiringkit/core';
 
+// Add every locale your app supports. Missing texts fall back to English.
 export const copy = createCopy({
-  errors: {
-    generic: 'Algo salió mal. Inténtalo de nuevo.',
-    network: 'Sin conexión. Revisa tu internet.',
-    session: 'Tu sesión expiró. Inicia sesión otra vez.',
+  en: {
+    errors: {
+      generic: 'Something went wrong. Please try again.',
+      network: 'No connection. Check your internet.',
+      session: 'Your session expired. Sign in again.',
+    },
+  },
+  es: {
+    errors: {
+      generic: 'Algo salió mal. Inténtalo de nuevo.',
+      network: 'Sin conexión. Revisa tu internet.',
+      session: 'Tu sesión expiró. Inicia sesión otra vez.',
+    },
   },
 });
+
+// Start in the device language.
+try {
+  copy.setLocale(Intl.DateTimeFormat().resolvedOptions().locale);
+} catch {
+  // Keep the default locale.
+}
 `,
   },
   errors: {
@@ -151,6 +168,7 @@ export const {
   WiringProvider,
   useWiring,
   useCopy,
+  useLocale,
   useFeatureFlag,
   useErrorTranslator,
   useUmbrella,
@@ -160,8 +178,8 @@ ${loadConfig}`;
 
 
 const WIRING_PACKAGES = [
-  '@wiringkit/core@>=0.0.1 <0.1.0',
-  '@wiringkit/react@>=0.0.1 <0.1.0',
+  '@wiringkit/core@>=0.1.0 <0.2.0',
+  '@wiringkit/react@>=0.1.0 <0.2.0',
 ];
 
 function installDependencies(): void {
