@@ -81,7 +81,7 @@ function CheckoutButton() {
 ## Remote config
 
 Flags, Copy texts and error messages can be changed without shipping a
-new version. Publish a `config.json` anywhere public and load it on
+new version. Serve a `config.json` from your backend and load it on
 startup:
 
 ```ts
@@ -99,7 +99,7 @@ void loadWiringConfig('/config.json');
     "newCheckout": true
   },
   "copy": {
-    "errors.network": "Sin conexión. Revisa tu internet."
+    "es.errors.network": "Sin conexión. Revisa tu internet."
   },
   "errors": {
     "network": "No pudimos conectar. Inténtalo de nuevo."
@@ -108,7 +108,7 @@ void loadWiringConfig('/config.json');
 ```
 
 - `flags` keys must match flags defined in your code.
-- `copy` keys are dot paths into your Copy tree, e.g. `errors.network`.
+- `copy` keys are locale-prefixed dot paths, e.g. `es.errors.network`. The device language picks the locale and anything missing falls back to English, so locales may be incomplete.
 - `errors` keys match a translator rule `id`, or an exact error code.
 - Anything missing or invalid is ignored. If the file cannot be loaded,
   your in-code defaults keep working.
@@ -139,62 +139,134 @@ The panel never talks to your backend by itself: you load the config,
 pass it in, and persist whatever `onSave` gives you. It is never
 installed in the end-user app.
 
-### Security note (v1)
+### Security note
 
-The remote config is **public** in v1. Anyone can read it, so:
+The config is served by your own backend, so you decide how private
+it is: public file, behind a session, or anything in between. The
+save endpoint must always sit behind your admin auth. Either way:
 
-- Never put secrets in `config.json`.
+- Never put secrets in the config.
 - Avoid flag names that reveal unannounced features if that matters
   to you.
-- Sensitive switches do not belong in remote config yet.
+- Sensitive switches do not belong in remote config.
 
-Authenticated, per-user config is planned for a later version. The file
-format the app reads will not change.
+## Backend manual
 
-## Backend example
+A static `config.json` is enough to start, but to edit the config
+from your admin panel without redeploying files, store it in your
+backend. The whole backend is one JSON document: one table, one read
+endpoint, one protected save endpoint.
 
-A static `config.json` is enough to start, but if you want to edit the
-config from your admin panel without redeploying files, store it in
-your backend. Three endpoints cover the whole flow:
+### 1. Table
+
+One row per app, the full config in a single JSON column:
+
+```sql
+CREATE TABLE wiring_configs (
+  app text PRIMARY KEY,
+  config jsonb NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+INSERT INTO wiring_configs (app, config) VALUES (
+  'admin',
+  '{"version":1,"flags":{},"copy":{},"errors":{}}'
+);
+```
+
+### 2. Read endpoint
+
+Your app loads this on startup with `loadWiringConfig`. You decide
+whether it requires a session; it is your API.
 
 | Endpoint | Auth | What it does |
 | --- | --- | --- |
-| `GET /v1/wiring-config` | Public | Returns the config JSON. Your app loads this on startup with `loadWiringConfig`. |
-| `GET /v1/superadmin/wiring-config` | Admin | Returns the stored config so the panel can edit it. |
-| `PUT /v1/superadmin/wiring-config` | Admin | Saves the config the panel sends in `onSave`. |
+| `GET /v1/wiring-config` | Your call | Returns the config JSON for the app |
+| `GET /v1/superadmin/wiring-config` | Admin | Returns the stored config so the panel can edit it |
+| `PUT /v1/superadmin/wiring-config` | Admin | Saves the config the panel sends in `onSave` |
 
-The public endpoint returns the config directly, with no wrapper:
+```ts
+// GET /v1/wiring-config
+app.get('/v1/wiring-config', async (req, res) => {
+  const row = await db.query(
+    'SELECT config FROM wiring_configs WHERE app = $1',
+    ['admin'],
+  );
+  res.json(row?.config ?? { version: 1, flags: {}, copy: {}, errors: {} });
+});
+```
+
+The response is the config directly, with no wrapper:
 
 ```json
 {
   "version": 1,
-  "flags": { "showCreateTournament": false },
-  "copy": { "home.title": "SuperAdministrador" },
-  "errors": { "slugInUse": "Ese nombre ya esta ocupado" }
+  "flags": { "showChecklist": true },
+  "copy": {
+    "en.home.greeting": "Hello, {name}",
+    "es.home.greeting": "Hola, {name}"
+  },
+  "errors": { "network/timeout": "La conexión tardó demasiado" }
 }
 ```
 
-Storage can be a single row. One JSON column is enough:
+### 3. Save endpoint
 
-```sql
-CREATE TABLE wiring_configs (
-  id integer PRIMARY KEY,
-  config jsonb NOT NULL DEFAULT '{}',
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
+Always behind your existing admin auth. Validate the shape before
+storing: `flags` values are booleans, `copy` and `errors` values are
+strings.
+
+```ts
+// PUT /v1/superadmin/wiring-config
+app.put('/v1/superadmin/wiring-config', requireSuperadmin, async (req, res) => {
+  const config = req.body;
+  const isRecord = (v: unknown): v is Record<string, unknown> =>
+    typeof v === 'object' && v !== null;
+  const valuesAre = (v: unknown, type: string) =>
+    isRecord(v) && Object.values(v).every((x) => typeof x === type);
+
+  if (
+    !isRecord(config) ||
+    config.version !== 1 ||
+    !valuesAre(config.flags, 'boolean') ||
+    !valuesAre(config.copy, 'string') ||
+    !valuesAre(config.errors, 'string')
+  ) {
+    return res.status(400).json({ error: 'invalid wiring config' });
+  }
+
+  await db.query(
+    `INSERT INTO wiring_configs (app, config, updated_at)
+     VALUES ($1, $2, now())
+     ON CONFLICT (app) DO UPDATE
+       SET config = EXCLUDED.config, updated_at = now()`,
+    ['admin', config],
+  );
+
+  res.json({ ok: true });
+});
 ```
 
-Notes from a real integration:
+### 4. Connect the panel and the app
 
-- Return `{}` (or a config with empty sections) when nothing is saved
-  yet. The app keeps its in-code defaults.
-- An empty string in `copy` is a real override: the text renders blank.
-  It does not fall back to the default.
-- Validate the shape on `PUT` (object with optional `flags`, `copy`
-  and `errors` sections) and reject anything else.
-- The public `GET` is read by every app install, so cache it if your
-  traffic needs it. The admin endpoints stay behind your existing
-  admin auth.
+The panel loads the stored config and saves through `onSave`; see the
+[WiringPanel README](https://github.com/EriickChavez/wiringpanel#embed-it-in-your-admin).
+The app only needs the read endpoint:
+
+```ts
+void loadWiringConfig(`${API_URL}/wiring-config`);
+```
+
+### Notes from a real integration
+
+- Return an empty config when nothing is saved yet. The app keeps its
+  in-code defaults.
+- An empty string in `copy` is a real override: the text renders
+  blank. It does not fall back to the default.
+- Anything missing or invalid in the config is ignored by the app.
+  If the endpoint cannot be reached, in-code defaults keep working.
+- The read endpoint is hit by every app start, so cache it if your
+  traffic needs it.
 
 ## Packages
 
