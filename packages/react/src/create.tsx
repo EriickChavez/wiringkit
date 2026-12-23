@@ -1,8 +1,8 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import type {
+  CopyCatalog,
   CopyStore,
-  CopyTree,
   ErrorTranslator,
   FlagDefaults,
   Umbrella,
@@ -10,20 +10,26 @@ import type {
 import type { WiringConfig, WiringContextValue } from './types.js';
 
 export function createWiring<
-  C extends CopyTree = CopyTree,
+  Id extends string = string,
   F extends FlagDefaults = FlagDefaults,
->(config: WiringConfig<C, F>) {
-  const WiringContext = createContext<WiringContextValue<C, F> | undefined>(
-    undefined,
-  );
+>(config: WiringConfig<Id, F>) {
+  const WiringContext = createContext<
+    WiringContextValue<Id, F> | undefined
+  >(undefined);
 
-  function WiringProvider({ children }: { readonly children: ReactNode }) {
+  function WiringProvider({
+    children,
+  }: {
+    readonly children: ReactNode;
+  }) {
     return (
-      <WiringContext.Provider value={config}>{children}</WiringContext.Provider>
+      <WiringContext.Provider value={config}>
+        {children}
+      </WiringContext.Provider>
     );
   }
 
-  function useWiring(): WiringContextValue<C, F> {
+  function useWiring(): WiringContextValue<Id, F> {
     const value = useContext(WiringContext);
     if (value === undefined) {
       throw new Error(
@@ -33,7 +39,7 @@ export function createWiring<
     return value;
   }
 
-  function useCopy(): C {
+  function useCopy(): CopyCatalog<Id> {
     const { copy } = useWiring();
     if (copy === undefined) {
       throw new Error(
@@ -48,15 +54,14 @@ export function createWiring<
       'subscribe' in copy &&
       'get' in copy;
 
-    const store = isStore ? (copy as CopyStore<C>) : undefined;
+    const store = isStore ? (copy as CopyStore<Id>) : undefined;
 
     return useSyncExternalStore(
       store ? store.subscribe : () => () => undefined,
-      () => (store ? store.get() : (copy as C)),
-      () => (store ? store.get() : (copy as C)),
+      () => (store ? store.get() : (copy as CopyCatalog<Id>)),
+      () => (store ? store.get() : (copy as CopyCatalog<Id>)),
     );
   }
-
 
   function useLocale(): {
     readonly locale: string;
@@ -69,7 +74,7 @@ export function createWiring<
       'setLocale' in copy &&
       'getLocale' in copy &&
       'subscribe' in copy
-        ? (copy as CopyStore<C>)
+        ? (copy as CopyStore<Id>)
         : undefined;
     if (store === undefined) {
       throw new Error(

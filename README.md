@@ -74,7 +74,7 @@ function CheckoutButton() {
   const translator = useErrorTranslator();
   const isNewCheckout = useFeatureFlag('newCheckout');
 
-  // copy.errors.network, translator.translate(error).message, ...
+  // copy.ERROR_NETWORK, translator.translate(error).message, ...
 }
 ```
 
@@ -99,7 +99,7 @@ void loadWiringConfig('/config.json');
     "newCheckout": true
   },
   "copy": {
-    "es.errors.network": "Sin conexión. Revisa tu internet."
+    "es.ERROR_NETWORK": "Sin conexión. Revisa tu internet."
   },
   "errors": {
     "network": "No pudimos conectar. Inténtalo de nuevo."
@@ -108,10 +108,39 @@ void loadWiringConfig('/config.json');
 ```
 
 - `flags` keys must match flags defined in your code.
-- `copy` keys are locale-prefixed dot paths, e.g. `es.errors.network`. The device language picks the locale and anything missing falls back to English, so locales may be incomplete.
+- `copy` keys are a locale plus a flat copy ID, e.g. `es.ERROR_NETWORK`. The device language picks the locale.
 - `errors` keys match a translator rule `id`, or an exact error code.
 - Anything missing or invalid is ignored. If the file cannot be loaded,
   your in-code defaults keep working.
+
+### Copy: local first, admin overrides
+
+Every text gets a flat ID in your app first, in `src/wiring/copy.ts`:
+
+```ts
+export const HOME_GREETING = 'HOME_GREETING';
+
+export const copyLocales = {
+  en: { [HOME_GREETING]: 'Hello, {name}' },
+  es: { [HOME_GREETING]: 'Hola, {name}' },
+};
+```
+
+That local text is what ships. If the ID does not exist in the admin
+yet, nothing breaks. When you want to change the text without shipping
+a new version, create the same ID in the admin, for example
+`es.HOME_GREETING` in the remote config, and it overrides the local
+text on the next load.
+
+Every locale must have exactly the same IDs. To export all texts for
+translation or review:
+
+```bash
+npx wiringkit copy:csv
+```
+
+That writes `copy.csv` with one row per ID and one column per locale.
+It fails if a locale is missing IDs or has extra ones.
 
 ### WiringPanel
 
@@ -203,8 +232,8 @@ The response is the config directly, with no wrapper:
   "version": 1,
   "flags": { "showChecklist": true },
   "copy": {
-    "en.home.greeting": "Hello, {name}",
-    "es.home.greeting": "Hola, {name}"
+    "en.HOME_GREETING": "Hello, {name}",
+    "es.HOME_GREETING": "Hola, {name}"
   },
   "errors": { "network/timeout": "La conexión tardó demasiado" }
 }

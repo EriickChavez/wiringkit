@@ -2,5 +2,9 @@
   "version": 1,
   "flags": {
     "newCheckout": true
-  }
+  },
+  "copy": {
+    "es.HOME_GREETING": "Qué onda, {name} (desde admin)"
+  },
+  "errors": {}
 }

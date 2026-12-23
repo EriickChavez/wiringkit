@@ -1,13 +1,12 @@
-export type CopyTree = {
-  readonly [key: string]: string | CopyTree;
+export type CopyCatalog<Id extends string = string> = {
+  readonly [K in Id]: string;
 };
 
-export type DeepPartialCopy<T extends CopyTree> = {
-  readonly [K in keyof T]?: T[K] extends string
-    ? string
-    : T[K] extends CopyTree
-      ? DeepPartialCopy<T[K]>
-      : never;
+export type CopyLocales<
+  Id extends string = string,
+  Locale extends string = string,
+> = {
+  readonly [L in Locale]: CopyCatalog<Id>;
 };
 
 export type CopyParams<T extends string> =
@@ -20,12 +19,12 @@ export type CopyValues<T extends string> =
     ? Record<never, never>
     : { readonly [K in CopyParams<T>]: string | number };
 
-export type CopyOptions<L extends Record<string, CopyTree>> = {
-  readonly defaultLocale?: keyof L & string;
+export type CopyOptions<Locale extends string = string> = {
+  readonly defaultLocale?: Locale;
 };
 
-export type CopyStore<T extends CopyTree = CopyTree> = {
-  readonly get: () => T;
+export type CopyStore<Id extends string = string> = {
+  readonly get: () => CopyCatalog<Id>;
   readonly getLocale: () => string;
   readonly setLocale: (locale: string) => void;
   readonly applyOverrides: (

@@ -1,6 +1,6 @@
 import type {
+  CopyCatalog,
   CopyStore,
-  CopyTree,
   ErrorTranslator,
   FeatureFlags,
   FlagDefaults,
@@ -8,16 +8,16 @@ import type {
 } from '@wiringkit/core';
 
 export type WiringConfig<
-  C extends CopyTree = CopyTree,
+  Id extends string = string,
   F extends FlagDefaults = FlagDefaults,
 > = {
-  readonly copy?: C | CopyStore<C>;
+  readonly copy?: CopyCatalog<Id> | CopyStore<Id>;
   readonly flags?: FeatureFlags<F>;
   readonly translator?: ErrorTranslator;
   readonly umbrella?: Umbrella;
 };
 
 export type WiringContextValue<
-  C extends CopyTree = CopyTree,
+  Id extends string = string,
   F extends FlagDefaults = FlagDefaults,
-> = WiringConfig<C, F>;
+> = WiringConfig<Id, F>;

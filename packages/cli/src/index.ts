@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const ALL_MODULES = ['copy', 'errors', 'flags', 'umbrella'] as const;
 type ModuleName = (typeof ALL_MODULES)[number];
@@ -39,23 +40,33 @@ const TEMPLATES: Record<ModuleName, { file: string; content: string }> = {
     file: 'copy.ts',
     content: `import { createCopy } from '@wiringkit/core';
 
-// Add every locale your app supports. Missing texts fall back to English.
-export const copy = createCopy({
+// Every text in the app gets a flat ID here first.
+// If it is not in the admin yet, the local text below is used.
+// To change it without a new app version, create the same ID
+// in the admin, e.g. es.HOME_GREETING in the remote config.
+export const HOME_GREETING = 'HOME_GREETING';
+export const ERROR_GENERIC = 'ERROR_GENERIC';
+export const ERROR_NETWORK = 'ERROR_NETWORK';
+export const ERROR_SESSION = 'ERROR_SESSION';
+
+// Add every locale your app supports.
+// Every locale must have exactly the same IDs.
+export const copyLocales = {
   en: {
-    errors: {
-      generic: 'Something went wrong. Please try again.',
-      network: 'No connection. Check your internet.',
-      session: 'Your session expired. Sign in again.',
-    },
+    [HOME_GREETING]: 'Hello, {name}',
+    [ERROR_GENERIC]: 'Something went wrong. Please try again.',
+    [ERROR_NETWORK]: 'No connection. Check your internet.',
+    [ERROR_SESSION]: 'Your session expired. Sign in again.',
   },
   es: {
-    errors: {
-      generic: 'Algo salió mal. Inténtalo de nuevo.',
-      network: 'Sin conexión. Revisa tu internet.',
-      session: 'Tu sesión expiró. Inicia sesión otra vez.',
-    },
+    [HOME_GREETING]: 'Hola, {name}',
+    [ERROR_GENERIC]: 'Algo salió mal. Inténtalo de nuevo.',
+    [ERROR_NETWORK]: 'Sin conexión. Revisa tu internet.',
+    [ERROR_SESSION]: 'Tu sesión expiró. Inicia sesión otra vez.',
   },
-});
+};
+
+export const copy = createCopy(copyLocales);
 
 // Start in the device language.
 try {
@@ -71,17 +82,17 @@ try {
 import { copy } from './copy';
 
 export const translator = createErrorTranslator({
-  fallback: copy.get().errors.generic,
+  fallback: copy.get().ERROR_GENERIC,
   rules: [
     {
       id: 'network',
       match: ['network request failed', 'fetch failed'],
-      message: copy.get().errors.network,
+      message: copy.get().ERROR_NETWORK,
     },
     {
       id: 'session',
       match: ['401', 'unauthorized'],
-      message: copy.get().errors.session,
+      message: copy.get().ERROR_SESSION,
     },
   ],
 });
@@ -178,8 +189,8 @@ ${loadConfig}`;
 
 
 const WIRING_PACKAGES = [
-  '@wiringkit/core@>=0.1.0 <0.2.0',
-  '@wiringkit/react@>=0.1.0 <0.2.0',
+  '@wiringkit/core@>=0.2.0 <0.3.0',
+  '@wiringkit/react@>=0.2.0 <0.3.0',
 ];
 
 function installDependencies(): void {
@@ -328,16 +339,129 @@ function add(args: readonly string[]): void {
   console.log('Updated: src/wiring/index.ts');
 }
 
+
+type CopyLocalesShape = Record<string, Record<string, string>>;
+
+function isCopyLocales(value: unknown): value is CopyLocalesShape {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  return Object.values(value).every(
+    (catalog) =>
+      typeof catalog === 'object' &&
+      catalog !== null &&
+      Object.values(catalog).every((entry) => typeof entry === 'string'),
+  );
+}
+
+function escapeCsvCell(value: string): string {
+  if (/[",\n\r]/.test(value)) {
+    return `"${value.replace(/"/g, '""')}"`;
+  }
+  return value;
+}
+
+function localesToCsv(locales: CopyLocalesShape): string {
+  const localeNames = Object.keys(locales);
+  const firstLocale = localeNames[0];
+  const ids =
+    firstLocale === undefined ? [] : Object.keys(locales[firstLocale] ?? {});
+
+  for (const locale of localeNames) {
+    const missing = ids.filter((id) => locales[locale]?.[id] === undefined);
+    const extra = Object.keys(locales[locale] ?? {}).filter(
+      (id) => !ids.includes(id),
+    );
+    if (missing.length > 0 || extra.length > 0) {
+      console.error(`WiringKit: locale "${locale}" does not match "${firstLocale}".`);
+      if (missing.length > 0) {
+        console.error(`  Missing: ${missing.join(', ')}`);
+      }
+      if (extra.length > 0) {
+        console.error(`  Extra: ${extra.join(', ')}`);
+      }
+      process.exit(1);
+    }
+  }
+
+  const header = ['id', ...localeNames].map(escapeCsvCell).join(',');
+  const rows = ids.map((id) =>
+    [id, ...localeNames.map((locale) => locales[locale]?.[id] ?? '')]
+      .map(escapeCsvCell)
+      .join(','),
+  );
+
+  return [header, ...rows].join('\n') + '\n';
+}
+
+function optionValue(args: readonly string[], name: string): string | undefined {
+  const index = args.indexOf(name);
+  if (index === -1) {
+    return undefined;
+  }
+  const value = args[index + 1];
+  if (value === undefined || value.startsWith('--')) {
+    console.error(`WiringKit: ${name} needs a value.`);
+    process.exit(1);
+  }
+  return value;
+}
+
+async function copyCsv(args: readonly string[]): Promise<void> {
+  const file = optionValue(args, '--file') ?? join('src', 'wiring', 'copy.ts');
+  const out = optionValue(args, '--out') ?? 'copy.csv';
+  const filePath = resolve(process.cwd(), file);
+
+  if (!existsSync(filePath)) {
+    console.error(`WiringKit: ${file} does not exist.`);
+    console.error('Run wiringkit init first, or pass --file <path>.');
+    process.exit(1);
+  }
+
+  let loaded: Record<string, unknown>;
+  try {
+    loaded = (await import(pathToFileURL(filePath).href)) as Record<
+      string,
+      unknown
+    >;
+  } catch (error) {
+    console.error(`WiringKit: could not load ${file}.`);
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
+
+  if (!isCopyLocales(loaded.copyLocales)) {
+    console.error(
+      `WiringKit: ${file} must export copyLocales, e.g. export const copyLocales = { en: { HOME_GREETING: 'Hello' } };`,
+    );
+    process.exit(1);
+  }
+
+  const csv = localesToCsv(loaded.copyLocales);
+  writeFileSync(resolve(process.cwd(), out), csv);
+
+  const localeCount = Object.keys(loaded.copyLocales).length;
+  const firstLocale = Object.keys(loaded.copyLocales)[0];
+  const idCount =
+    firstLocale === undefined
+      ? 0
+      : Object.keys(loaded.copyLocales[firstLocale] ?? {}).length;
+  console.log(`Wrote ${out}: ${idCount} ids, ${localeCount} locales.`);
+}
+
 const [command, ...rest] = process.argv.slice(2);
 
 if (command === 'init') {
   init(rest);
 } else if (command === 'add') {
   add(rest);
+} else if (command === 'copy:csv') {
+  void copyCsv(rest);
 } else {
   console.log('WiringKit CLI');
   console.log('');
   console.log('Usage:');
   console.log('  wiringkit init [--modules copy,errors,flags,umbrella]');
   console.log('  wiringkit add <module[,module]>');
+  console.log('  wiringkit copy:csv [--file src/wiring/copy.ts] [--out copy.csv]');
 }

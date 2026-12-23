@@ -1,7 +1,7 @@
 export const WIRINGKIT_CORE_VERSION = '0.0.1' as const;
 
-export { defineCopy, formatCopy, createCopy } from './copy/index.js';
-export type { CopyTree, DeepPartialCopy, CopyOptions, CopyParams, CopyValues, CopyStore } from './copy/index.js';
+export { defineCopy, formatCopy, createCopy, copyToCsv } from './copy/index.js';
+export type { CopyCatalog, CopyLocales, CopyOptions, CopyParams, CopyValues, CopyStore } from './copy/index.js';
 
 export { createErrorTranslator } from './errors/index.js';
 export type {

@@ -47,7 +47,7 @@ export function App() {
   return (
     <main>
       <h1>WiringKit Example</h1>
-      <p>Copy dice: {copy.errors.network}</p>
+      <p>Copy dice: {copy.HOME_GREETING} / {copy.ERROR_NETWORK}</p>
       <p>Feature Flag newCheckout: {isNewCheckout ? 'prendido' : 'apagado'}</p>
       <button type="button" onClick={simulateBrokenApi}>
         Simular API caída
