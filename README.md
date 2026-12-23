@@ -92,6 +92,24 @@ void loadWiringConfig('/config.json');
 // void loadWiringConfig('https://your-host.example/config.json');
 ```
 
+Pass a cache so the app starts with the last good config even when
+the network is down. The cached config applies first, then the fresh
+one replaces it and becomes the new cache:
+
+```ts
+// Web
+void loadWiringConfig(`${API_URL}/wiring-config`, {
+  read: () => localStorage.getItem('wiring-config'),
+  write: (value) => localStorage.setItem('wiring-config', value),
+});
+
+// React Native
+void loadWiringConfig(`${API_URL}/wiring-config`, {
+  read: () => AsyncStorage.getItem('wiring-config'),
+  write: (value) => AsyncStorage.setItem('wiring-config', value),
+});
+```
+
 ```json
 {
   "version": 1,
@@ -293,7 +311,8 @@ void loadWiringConfig(`${API_URL}/wiring-config`);
 - An empty string in `copy` is a real override: the text renders
   blank. It does not fall back to the default.
 - Anything missing or invalid in the config is ignored by the app.
-  If the endpoint cannot be reached, in-code defaults keep working.
+  If the endpoint cannot be reached, the cached config keeps
+  working; with no cache, in-code defaults do.
 - The read endpoint is hit by every app start, so cache it if your
   traffic needs it.
 

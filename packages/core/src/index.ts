@@ -22,6 +22,12 @@ export type {
   UmbrellaResult,
 } from './umbrella/index.js';
 
-export { parseWiringConfig, fetchWiringConfig } from './config/index.js';
+export { parseWiringConfig, fetchWiringConfig, loadWiringConfig } from './config/index.js';
 export type { FetchWiringConfigOptions } from './config/index.js';
+export type {
+  LoadWiringConfigOptions,
+  LoadedWiringConfig,
+  WiringConfigCache,
+  WiringConfigSource,
+} from './config/index.js';
 export type { WiringConfig } from './config/index.js';

@@ -152,22 +152,23 @@ export function applyWiringConfig(config: WiringConfig): void {
 ${applyLines.join('\n')}
 }
 
-export async function loadWiringConfig(url: string): Promise<boolean> {
-  const config = await fetchWiringConfig(url);
-  if (config === undefined) {
-    return false;
-  }
-
-  applyWiringConfig(config);
-  return true;
+export async function loadWiringConfig(
+  url: string,
+  cache?: WiringConfigCache,
+): Promise<boolean> {
+  const loaded = await loadRemoteWiringConfig(url, {
+    ...(cache === undefined ? {} : { cache }),
+    onConfig: (config) => applyWiringConfig(config),
+  });
+  return loaded !== undefined;
 }
 `;
 
   const fetchImport =
     applyLines.length === 0
       ? ''
-      : `import { fetchWiringConfig } from '@wiringkit/core';
-import type { WiringConfig } from '@wiringkit/core';
+      : `import { loadWiringConfig as loadRemoteWiringConfig } from '@wiringkit/core';
+import type { WiringConfig, WiringConfigCache } from '@wiringkit/core';
 `;
 
   return `import { createWiring } from '@wiringkit/react';
