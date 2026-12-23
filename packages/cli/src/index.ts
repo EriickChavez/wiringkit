@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -418,9 +418,19 @@ async function copyCsv(args: readonly string[]): Promise<void> {
     process.exit(1);
   }
 
+  // Load through a temporary .mts copy in the same folder, so this
+  // works in projects without "type": "module" (e.g. React Native)
+  // and relative imports keep resolving from the same place.
+  const tempPath = join(
+    filePath,
+    '..',
+    `.wiringkit-copy-${process.pid}.mts`,
+  );
+
   let loaded: Record<string, unknown>;
   try {
-    loaded = (await import(pathToFileURL(filePath).href)) as Record<
+    writeFileSync(tempPath, readFileSync(filePath, 'utf8'));
+    loaded = (await import(pathToFileURL(tempPath).href)) as Record<
       string,
       unknown
     >;
@@ -428,6 +438,8 @@ async function copyCsv(args: readonly string[]): Promise<void> {
     console.error(`WiringKit: could not load ${file}.`);
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);
+  } finally {
+    rmSync(tempPath, { force: true });
   }
 
   if (!isCopyLocales(loaded.copyLocales)) {
